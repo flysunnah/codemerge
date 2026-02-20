@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeMerge Pro | Mobile Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .glass-morphism {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        body { background-color: #0f172a; color: #e2e8f0; }
+        textarea { resize: none; }
+    </style>
+</head>
+<body class="min-h-screen p-4 pb-20">
+
+    <header class="mb-6 text-center">
+        <h1 class="text-3xl font-bold text-blue-400">CodeMerge <span class="text-white">AI</span></h1>
+        <p class="text-xs text-gray-400 mt-1 uppercase tracking-widest">Autonomous Code Joiner & Cleaner</p>
+    </header>
+
+    <main class="max-w-2xl mx-auto space-y-4">
+        
+        <section class="glass-morphism p-4 rounded-2xl">
+            <label class="block mb-2 text-sm font-medium">Upload HTML Files</label>
+            <input type="file" id="fileInput" multiple accept=".html,.txt" 
+                   class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 mb-4">
+            
+            <div class="relative">
+                <textarea id="manualPaste" rows="6" 
+                          class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none" 
+                          placeholder="Or paste code snippets here..."></textarea>
+                <button onclick="addFromPaste()" class="absolute bottom-3 right-3 bg-slate-700 px-3 py-1 rounded-lg text-xs hover:bg-slate-600">Add Snippet</button>
+            </div>
+        </section>
+
+        <div id="queueStatus" class="text-sm px-2 text-blue-300">Queue: 0 files ready</div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <button onclick="processCode()" 
+                    class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-2xl shadow-lg transition-transform active:scale-95">
+                MERGE & CLEAN
+            </button>
+            <button onclick="clearAll()" 
+                    class="bg-slate-800 hover:bg-red-900 text-white font-bold py-4 rounded-2xl transition-colors">
+                RESET
+            </button>
+        </div>
+
+        <section id="outputArea" class="hidden space-y-3">
+            <h2 class="text-lg font-semibold text-green-400">Production Ready Code:</h2>
+            <div class="relative">
+                <textarea id="finalOutput" rows="8" readonly
+                          class="w-full bg-black border border-green-900/50 rounded-xl p-3 text-xs font-mono text-green-500 focus:outline-none"></textarea>
+            </div>
+            <button onclick="downloadResult()" 
+                    class="w-full bg-green-600 hover:bg-green-500 text-white py-3 rounded-xl font-bold">
+                DOWNLOAD INDEX.HTML
+            </button>
+        </section>
+
+    </main>
+
+    <script>
+        let codeBank = [];
+
+        function addFromPaste() {
+            const content = document.getElementById('manualPaste').value;
+            if (content.trim()) {
+                codeBank.push(content);
+                document.getElementById('manualPaste').value = '';
+                updateStatus();
+            }
+        }
+
+        document.getElementById('fileInput').addEventListener('change', async (e) => {
+            for (let file of e.target.files) {
+                const text = await file.text();
+                codeBank.push(text);
+            }
+            updateStatus();
+        });
+
+        function updateStatus() {
+            document.getElementById('queueStatus').innerText = `Queue: ${codeBank.length} items ready`;
+        }
+
+        function processCode() {
+            if (codeBank.length === 0) return alert("Please upload or paste some code first!");
+
+            let combinedStyles = new Set();
+            let combinedScripts = new Set();
+            let combinedBody = "";
+
+            codeBank.forEach(html => {
+                // Extract Styles
+                const styles = html.match(/<style[^>]*>([\s\S]*?)<\/style>/gi);
+                if (styles) styles.forEach(s => combinedStyles.add(s.replace(/<\/?style[^>]*>/gi, "")));
+
+                // Extract Scripts
+                const scripts = html.match(/<script[^>]*>([\s\S]*?)<\/script>/gi);
+                if (scripts) scripts.forEach(s => combinedScripts.add(s.replace(/<\/?script[^>]*>/gi, "")));
+
+                // Extract Body Content (everything inside <body> or the whole thing if no body tag)
+                const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+                combinedBody += bodyMatch ? bodyMatch[1] : html.replace(/<head>[\s\S]*<\/head>/i, "");
+            });
+
+            // Assemble Autonomous Index
+            const finalDoc = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merged Project</title>
+    <style>
+        ${Array.from(combinedStyles).join('\n')}
+    </style>
+</head>
+<body>
+    ${combinedBody}
+    <script>
+        ${Array.from(combinedScripts).join('\n')}
+    <\/script>
+</body>
+</html>`;
+
+            const outputContainer = document.getElementById('outputArea');
+            const outputText = document.getElementById('finalOutput');
+            
+            outputText.value = finalDoc;
+            outputContainer.classList.remove('hidden');
+            outputContainer.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function downloadResult() {
+            const content = document.getElementById('finalOutput').value;
+            const blob = new Blob([content], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            a.click();
+        }
+
+        function clearAll() {
+            codeBank = [];
+            document.getElementById('fileInput').value = '';
+            document.getElementById('manualPaste').value = '';
+            document.getElementById('outputArea').classList.add('hidden');
+            updateStatus();
+        }
+    </script>
+</body>
+</html>
